@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>اردو کوئز EY-II</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--board:#14584a;--paper:#fff;--ink:#17251f;--chalk:#ffd45c;--line:#cfe0d9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--board);color:var(--ink);font-family:'Noto Nastaliq Urdu',serif;line-height:2.3;text-align:center}
+main{max-width:34rem;margin:1.5rem auto;padding:1.5rem;background:var(--paper);border:10px solid var(--chalk);border-radius:48px 48px 14px 14px}
+h1{margin:0;font-size:1.8rem}
+input,button{font:inherit;font-size:1.2rem;width:100%;margin:.4rem 0;padding:.3rem 1rem;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);text-align:center;cursor:pointer}
+input{cursor:text}
+.go{background:var(--board);color:#fff;border-color:var(--board)}
+.pic{font-size:3.5rem;line-height:1.6}
+button:focus-visible,input:focus-visible{outline:3px solid #d98200}
+.msg{color:#a3261b;min-height:2rem}
+canvas{width:100%;border:3px dashed var(--board);border-radius:12px;touch-action:none;background:#fff}
+progress{width:100%;accent-color:var(--board)}
+.keys{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.keys button{margin:0;padding:0}
+button:disabled{opacity:.5}
+body{background:linear-gradient(160deg,#6ec6ff,#b18cff,#ff9ec4) fixed}
+h1,h2{color:#6a2fb5}
+.go{background:#1f9d55;border-color:#1f9d55}
+.talk{background:#fff3c4;border-color:#ffb300}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr));gap:8px}
+.cards button{margin:0;background:#eef7ff;font-size:1.4rem}
+.cards span{display:block;font-size:3rem;line-height:1.5}
+.cards button:disabled:not(.on){opacity:.5}
+.cards button.on:disabled{opacity:1}
+.keys button.on{background:#c9f5d6;opacity:1}
+.cards button.on{background:#c9f5d6;border:4px solid #1f9d55}
+.bounce{animation:b 1.2s ease-in-out infinite alternate}
+@keyframes b{to{transform:translateY(-8px)}}
+.fall{position:fixed;top:-3rem;font-size:2rem;pointer-events:none;animation:f 4s linear forwards}
+@keyframes f{to{top:110vh}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+// Paste your Apps Script web app link between the quotes
+const SCRIPT_URL = "";
+
+// types: dot = count dots, mc = choose, type = tap the letter, write = child writes
+const Q = [];
+[["ب","نیچے",1],["پ","نیچے",3],["ت","اوپر",2],["ث","اوپر",3],["ج","نیچے",1],["چ","نیچے",3],["خ","اوپر",1],["ش","اوپر",3],["ق","اوپر",2],["ن","اوپر",1]]
+.forEach(([l,w,n]) => Q.push({t:"mc", pic:l, q:l+" کے "+w+" کتنے نقطے ہوتے ہیں؟", o:["۱","۲","۳","۴"], c:n-1}));
+[["الف",["انڈا","بکری","قلم"],0],["ب",["مور","بطخ","سیب"],1],["پ",["گھر","تارا","پنکھا"],2],["ت",["تتلی","آم","جہاز"],0],["ج",["کتاب","جہاز","شیر"],1],["س",["مچھلی","بلی","سیب"],2],["ش",["شیر","ہاتھی","گائے"],0],["ک",["چاند","کتاب","انڈا"],1],["گ",["پھول","سیب","گائے"],2],["م",["مچھلی","بطخ","قلم"],0]]
+.forEach(([l,o,c]) => Q.push({t:"mc", pic:"🔤", q:l+" سے کیا چیز بنتی ہے؟", o, c}));
+[["🥭","آم کا پہلا حرف لگائیں","آ"],["🐐","بکری کا پہلا حرف لگائیں","ب"],["🍎","سیب کا پہلا حرف لگائیں","س"],["📖","کتاب کا پہلا حرف لگائیں","ک"],["🌙","چاند کا پہلا حرف لگائیں","چ"],["✏️","ا ، ب ، ___","پ"],["✏️","ج ، چ ، ح ، ___","خ"],["✏️","د ، ڈ ، ___","ذ"],["✏️","س ، ___ ، ص","ش"],["✏️","ک ، ___ ، ل","گ"]]
+.forEach(([pic,q,c]) => Q.push({t:"type", pic, q, c}));
+[["ا + ب",["اب","آپ","با"],0],["ج + ب",["جل","جب","بج"],1],["د + س",["رس","سد","دس"],2],["ر + ب",["رب","بر","دب"],0],["گھ + ر",["گھڑ","گھر","رکھ"],1]]
+.forEach(([x,o,c]) => Q.push({t:"mc", pic:"🧩", q:x+" = ؟", o, c}));
+["ب","پ","ج","س","ص","ع","ف","ک","م","ی"].forEach(l => Q.push({t:"write", pic:l, q:l+" کی آدھی شکل خود لکھیں", l}));
+const LETTERS = "ا آ ب پ ت ٹ ث ج چ ح خ د ڈ ذ ر ڑ ز ژ س ش ص ض ط ظ ع غ ف ق ک گ ل م ن و ہ ی".split(" ");
+const MARKS = Q.filter(x => x.t !== "write").length;
+
+const PIC = {انڈا:"🥚",بکری:"🐐",قلم:"🖊️",مور:"🦚",بطخ:"🦆",سیب:"🍎",گھر:"🏠",تارا:"⭐",پنکھا:"🪭",تتلی:"🦋",آم:"🥭",جہاز:"✈️",کتاب:"📖",شیر:"🦁",مچھلی:"🐟",بلی:"🐱",ہاتھی:"🐘",گائے:"🐄",چاند:"🌙",پھول:"🌸","۱":"🔴","۲":"🔴🔴","۳":"🔴🔴🔴","۴":"🔴🔴🔴🔴"};
+const NAMES = {الف:"ا",بے:"ب",پے:"پ",تے:"ت",ٹے:"ٹ",ثے:"ث",جیم:"ج",چے:"چ",حے:"ح",خے:"خ",دال:"د",ڈال:"ڈ",ذال:"ذ",رے:"ر",سین:"س",شین:"ش",صاد:"ص",کاف:"ک",گاف:"گ",لام:"ل",میم:"م",نون:"ن"};
+const NUM = ["ایک","دو","تین","چار"];
+let rec;
+function say(text){
+  if (!window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); u.lang = "ur-PK"; u.rate = .5;
+  const v = speechSynthesis.getVoices().find(v => v.lang.startsWith("ur")); if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+function hush(){ if (window.speechSynthesis) speechSynthesis.cancel(); if (rec) { rec.onresult = rec.onerror = null; rec.abort(); rec = null; } }
+// adds a microphone button; found() returns true if it understood the words
+function mic(found){
+  const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!R) return;
+  const b = el("button","🎤 بول کر بتائیں","talk"), m = el("p","","msg");
+  b.onclick = () => {
+    hush(); rec = new R(); rec.lang = "ur-PK";
+    m.textContent = "👂 سن رہا ہوں…";
+    rec.onresult = e => { const t = e.results[0][0].transcript.trim(); m.textContent = found(t) ? "آپ نے کہا: " + t : "دوبارہ بولیں یا بٹن دبائیں۔"; };
+    rec.onerror = () => m.textContent = "آواز نہیں آئی، بٹن دبائیں۔";
+    rec.start();
+  };
+}
+
+const app = document.getElementById("app");
+let S; // current student's attempt
+const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch(e) { return null; } };
+const save = () => { try { localStorage.setItem("ey2b-" + S.roll, JSON.stringify(S)); } catch(e) {} };
+const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; app.appendChild(e); return e; };
+
+const PIN = "1234"; // change the teacher PIN here
+function panel(){
+  app.innerHTML = "";
+  el("h1","👩‍🏫 استاد کا پینل");
+  const pin = el("input",""); pin.type = "password"; pin.placeholder = "PIN";
+  const show = el("button","نتائج دیکھیں","go"), list = el("div","");
+  show.onclick = () => {
+    if (pin.value !== PIN) { list.textContent = "غلط PIN"; return; }
+    let rows = [];
+    try { rows = Object.keys(localStorage).filter(k => k.startsWith("ey2b-")).map(k => read(k)).filter(d => d && d.done); } catch(e) {}
+    list.textContent = rows.length ? "" : "ابھی کوئی نتیجہ نہیں۔";
+    rows.forEach(d => { const p = document.createElement("p"); p.textContent = "رول " + d.roll + " — " + d.name + " — ⭐ " + d.answers.filter((a,i) => Q[i].t !== "write" && a === Q[i].c).length + " / " + MARKS; list.appendChild(p); });
+  };
+  el("button","واپس").onclick = start;
+}
+
+function start(){
+  hush();
+  app.innerHTML = "";
+  el("div","🦉🎨📚","pic bounce");
+  el("h1","اردو کوئز (EY-II)");
+  el("p","کوئز صرف ایک بار دیا جا سکتا ہے۔");
+  const name = el("input",""); name.placeholder = "طالب علم کا نام";
+  const roll = el("input",""); roll.placeholder = "رول نمبر";
+  const btn = el("button","کوئز شروع کریں","go");
+  const msg = el("p", SCRIPT_URL ? "" : "آزمائشی حالت: نتیجہ محفوظ نہیں ہوگا۔","msg");
+  el("button","👩‍🏫 استاد کا پینل").onclick = panel;
+  btn.onclick = async () => {
+    const n = name.value.trim(), r = roll.value.trim().toUpperCase().replace(/^0+/,"");
+    if (!n || !r) { msg.textContent = "نام اور رول نمبر لکھیں۔"; return; }
+    btn.disabled = true; msg.textContent = "انتظار کریں…";
+    if (SCRIPT_URL) {
+      try {
+        const res = await (await fetch(SCRIPT_URL + "?roll=" + encodeURIComponent(r))).json();
+        if (res.used) { msg.textContent = "اس رول نمبر سے کوئز دیا جا چکا ہے۔"; btn.disabled = false; return; }
+      } catch(e) { msg.textContent = "انٹرنیٹ چیک کریں اور دوبارہ کوشش کریں۔"; btn.disabled = false; return; }
+    }
+    const old = read("ey2b-" + r);
+    if (old && old.done) { msg.textContent = "اس رول نمبر سے کوئز دیا جا چکا ہے۔"; btn.disabled = false; return; }
+    S = old || {name:n, roll:r, answers:[], done:false};
+    save(); question();
+  };
+}
+
+function question(){
+  const i = S.answers.length;
+  if (i === Q.length) return finish();
+  hush();
+  app.innerHTML = "";
+  const x = Q[i], next = a => { S.answers.push(a); save(); question(); };
+  el("p", "🦉 سوال " + (i+1) + " / " + Q.length + "  ⭐ " + i);
+  el("progress","").setAttribute("value", i / Q.length);
+  el("div", x.pic, "pic bounce");
+  el("h2", x.q);
+  const words = x.q + (x.t === "mc" ? "۔ " + x.o.map(o => NUM["۱۲۳۴".indexOf(o)] || o).join("۔ ۔ یا ۔ ") : "");
+  el("button","🔊 سنیں","talk").onclick = () => say(words);
+  say(words);
+  if (x.t === "mc") {
+    const grid = el("div","","cards"); let pick;
+    const ok = el("button","✅ آگے","go"); ok.disabled = true;
+    const cards = x.o.map((o, j) => { const b = document.createElement("button"); grid.appendChild(b);
+      b.innerHTML = (PIC[o] ? "<span>" + PIC[o] + "</span>" : "") + o;
+      b.onclick = () => { choose(j); hush(); say(o); cards.forEach(c => c.disabled = true); }; return b; });
+    const chosen = el("h2",""); grid.after(chosen);
+    const choose = j => { if (cards[0].disabled) return; pick = j; chosen.textContent = "آپ نے چنا: " + (PIC[x.o[j]] || "") + " " + x.o[j]; ok.disabled = false; cards.forEach((c, k) => c.classList.toggle("on", k === j)); };
+    ok.onclick = () => next(pick);
+    mic(t => { const w = t.split(/\s+/); const j = x.o.findIndex((o, k) => w.includes(o) || ("۱۲۳۴".includes(o) && (w.includes(NUM["۱۲۳۴".indexOf(o)]) || w.includes(String("۱۲۳۴".indexOf(o)+1))))); if (j < 0) return false; choose(j); return true; });
+  }
+  if (x.t === "type") {
+    let pick = "";
+    const box = el("div","؟","pic"), keys = el("div","","keys");
+    const ok = el("button","✅ آگے","go"); ok.disabled = true;
+    let locked = false;
+    const choose = l => { if (locked) return; pick = l; box.textContent = l; ok.disabled = false; };
+    LETTERS.forEach(l => { const b = document.createElement("button"); b.textContent = l; keys.appendChild(b); b.onclick = () => { if (locked) return; choose(l); locked = true; b.classList.add("on"); keys.querySelectorAll("button").forEach(k => k.disabled = true); }; });
+    ok.onclick = () => next(pick);
+    mic(t => { const l = LETTERS.includes(t) ? t : NAMES[t]; if (!l) return false; choose(l); return true; });
+  }
+  if (x.t === "write") {
+    const c = el("canvas",""); c.width = 300; c.height = 180;
+    const g = c.getContext("2d");
+    let down = false, ink = false;
+    const clear = () => { g.fillStyle = "#fff"; g.fillRect(0,0,300,180); g.lineWidth = 7; g.lineCap = "round"; g.strokeStyle = "#17251f"; ink = false; };
+    const at = e => { const r = c.getBoundingClientRect(); return [(e.clientX-r.left-c.clientLeft)*300/c.clientWidth, (e.clientY-r.top-c.clientTop)*180/c.clientHeight]; };
+    c.onpointerdown = e => { down = true; ink = true; c.setPointerCapture(e.pointerId); g.beginPath(); g.moveTo(...at(e)); g.lineTo(...at(e)); g.stroke(); };
+    c.onpointermove = e => { if (down) { g.lineTo(...at(e)); g.stroke(); } };
+    c.onpointerup = c.onpointercancel = () => down = false;
+    clear();
+    el("button","مٹائیں").onclick = clear;
+    el("button","آگے","go").onclick = () => { if (ink) next(c.toDataURL()); };
+  }
+}
+
+// puts all handwritten answers on one picture for the teacher
+async function sheet(){
+  const c = document.createElement("canvas"); c.width = 600; c.height = 1000;
+  const g = c.getContext("2d");
+  g.fillStyle = "#fff"; g.fillRect(0,0,600,1000); g.font = "24px serif";
+  let n = 0;
+  for (let i = 0; i < Q.length; i++) {
+    if (Q[i].t !== "write") continue;
+    const img = new Image(); img.src = S.answers[i]; await img.decode();
+    const x = (n%2)*300, y = Math.floor(n/2)*200;
+    g.drawImage(img, x, y+20); g.fillStyle = "#14584a"; g.fillText(Q[i].l, x+270, y+30); g.strokeRect(x, y, 300, 200); n++;
+  }
+  return c.toDataURL();
+}
+
+async function finish(){
+  app.innerHTML = "";
+  const score = S.answers.filter((a,i) => Q[i].t !== "write" && a === Q[i].c).length;
+  el("div","🏆","pic bounce");
+  hush(); say("شاباش");
+  for (let k = 0; k < 24; k++) { const f = el("i", ["🎈","⭐","🎉","🌸"][k%4], "fall"); f.style.left = Math.random()*95 + "%"; f.style.animationDelay = Math.random()*2 + "s"; }
+  el("h1","شاباش " + S.name);
+  el("h2","آپ کے نمبر: " + score + " / " + MARKS);
+  const msg = el("p","","msg");
+  if (!SCRIPT_URL) { msg.textContent = "آزمائشی حالت: نتیجہ محفوظ نہیں ہوا۔"; S.done = true; save(); }
+  else {
+    msg.textContent = "نتیجہ بھیجا جا رہا ہے…";
+    try {
+      const res = await (await fetch(SCRIPT_URL, {method:"POST", body:JSON.stringify({
+        name:S.name, roll:S.roll, score:score, total:MARKS, sheet:await sheet(),
+        answers:S.answers.map((a,i) => Q[i].t === "write" ? "" : (i+1) + ") " + (Q[i].t === "mc" ? Q[i].o[a] : a)).filter(Boolean).join("، ")
+      })})).json();
+      if (!res.ok && !res.used) throw 0;
+      S.done = true; save();
+      msg.textContent = res.used ? "اس رول نمبر کا نتیجہ پہلے سے موجود ہے۔" : "آپ کا نتیجہ محفوظ ہو گیا۔";
+    } catch(e) {
+      msg.textContent = "نتیجہ نہیں بھیجا گیا۔ استاد کو بلائیں۔";
+      el("button","دوبارہ بھیجیں","go").onclick = finish;
+    }
+  }
+  el("button","اگلا طالب علم").onclick = start;
+}
+start();
+</script>
+</body>
+</html>
